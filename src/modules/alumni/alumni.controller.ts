@@ -1,6 +1,11 @@
 import type { Request, Response } from "express";
 import { alumniService, workHistoryService } from "./alumni.service";
-import { stripHiddenFields, stripHiddenFieldsList } from "./alumni.service";
+import {
+  stripHiddenFields,
+  stripHiddenFieldsList,
+  removeUnsafeFields,
+  removeUnsafeFieldsList,
+} from "./alumni.service";
 import {
   createAlumniSchema,
   updateAlumniSchema,
@@ -68,9 +73,9 @@ export const alumniController = {
     const result = await alumniService.list(query, scope);
 
     const isAdmin = role === "superadmin" || role === "admin";
-    if (!isAdmin) {
-      result.items = stripHiddenFieldsList(result.items);
-    }
+    result.items = isAdmin
+      ? removeUnsafeFieldsList(result.items)
+      : stripHiddenFieldsList(result.items);
 
     return res.json({
       status: 200,
@@ -110,7 +115,7 @@ export const alumniController = {
       }
     }
 
-    const out = isAdmin ? alumni : stripHiddenFields(alumni);
+    const out = isAdmin ? removeUnsafeFields(alumni) : stripHiddenFields(alumni);
     return res.json({ status: 200, message: "success", data: out });
   },
 
@@ -150,7 +155,7 @@ export const alumniController = {
       return res.status(201).json({
         status: 201,
         message: "success",
-        data: alumni,
+        data: removeUnsafeFields(alumni),
       });
     } catch (error: any) {
       console.error("Alumni create error:", error);
@@ -207,7 +212,11 @@ export const alumniController = {
       }
 
       const alumni = await alumniService.update(Number(id), payload);
-      return res.json({ status: 200, message: "success", data: alumni });
+      return res.json({
+        status: 200,
+        message: "success",
+        data: removeUnsafeFields(alumni),
+      });
     } catch (error: any) {
       return res.status(400).json({
         status: 400,
@@ -317,7 +326,12 @@ export const alumniController = {
 
     try {
       const results = await alumniService.lookup(parsed.data.name, parsed.data.batch);
-      return res.json({ status: 200, message: "success", data: results });
+      // Public endpoint: respect email/contact visibility and never leak unsafe fields
+      return res.json({
+        status: 200,
+        message: "success",
+        data: stripHiddenFieldsList(results),
+      });
     } catch (error: any) {
       return res.status(400).json({
         status: 400,
@@ -360,7 +374,11 @@ export const alumniController = {
       return res.status(404).json({ status: 404, message: "Alumni not found" });
     }
 
-    return res.json({ status: 200, message: "success", data: alumni });
+    return res.json({
+      status: 200,
+      message: "success",
+      data: removeUnsafeFields(alumni),
+    });
   },
 
   updateMe: async (req: AuthenticatedRequest, res: Response) => {
@@ -395,7 +413,11 @@ export const alumniController = {
       }
 
       const alumni = await alumniService.update(id, payload);
-      return res.json({ status: 200, message: "success", data: alumni });
+      return res.json({
+        status: 200,
+        message: "success",
+        data: removeUnsafeFields(alumni),
+      });
     } catch (error: any) {
       return res.status(400).json({
         status: 400,

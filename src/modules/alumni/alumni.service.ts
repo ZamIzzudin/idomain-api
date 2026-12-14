@@ -14,9 +14,25 @@ import type {
   UpdateWorkHistoryRequest,
 } from "./alumni.schema";
 
-export function stripHiddenFields(alumni: any) {
+/**
+ * Remove fields that must never be exposed through any API response
+ * (password hash, cloudinary public id).
+ */
+export function removeUnsafeFields(alumni: any) {
   if (!alumni) return alumni;
   const result = { ...alumni };
+  delete result.password;
+  delete result.photoPublicId;
+  return result;
+}
+
+export function removeUnsafeFieldsList(items: any[]) {
+  return items.map(removeUnsafeFields);
+}
+
+export function stripHiddenFields(alumni: any) {
+  if (!alumni) return alumni;
+  const result = removeUnsafeFields(alumni);
   if (!result.emailVisible) delete result.email;
   if (!result.contactNumberVisible) delete result.contactNumber;
   delete result.emailVisible;
